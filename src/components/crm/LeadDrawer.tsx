@@ -91,6 +91,17 @@ export default function LeadDrawer({ lead, open, onClose, onStatusChange, onLead
     setDeleting(false);
   }
 
+  async function handleNegocioChange(negocio: string) {
+    if (!lead || negocio === lead.negocio) return;
+    const { error } = await supabase.from("leads").update({ negocio }).eq("id", lead.id);
+    if (error) {
+      toast({ title: "Erro ao trocar negócio", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: negocio === "cotai" ? "Lead movido para a COT-AI" : "Lead movido para a Vision AI" });
+    onLeadUpdate?.({ ...lead, negocio });
+  }
+
   async function handleGenerateEmail() {
     if (!lead) return;
     setGeneratingEmail(true);
@@ -174,6 +185,18 @@ export default function LeadDrawer({ lead, open, onClose, onStatusChange, onLead
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {COLUNAS.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Negócio: separa o lead entre o CRM da Vision AI e o da COT-AI */}
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground font-medium">Negócio</label>
+              <Select value={lead.negocio || "vision_ai"} onValueChange={handleNegocioChange}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="vision_ai">Vision AI (agência)</SelectItem>
+                  <SelectItem value="cotai">COT-AI</SelectItem>
                 </SelectContent>
               </Select>
             </div>

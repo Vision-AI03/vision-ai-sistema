@@ -30,6 +30,7 @@ import Radar from "./pages/Radar";
 import Saude from "./pages/Saude";
 import Conselho from "./pages/Conselho";
 import Conteudo from "./pages/Conteudo";
+import Cotai from "./pages/Cotai";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -80,6 +81,9 @@ function AppRoutes() {
         <Route path="/prospeccao" element={<Prospeccao />} />
         <Route path="/conselho" element={<Conselho />} />
         <Route path="/conteudo" element={<Conteudo />} />
+        <Route path="/cotai" element={<Cotai />} />
+        <Route path="/cotai/clientes" element={<Cotai secao="clientes" />} />
+        <Route path="/cotai/contatos" element={<Cotai secao="contatos" />} />
         <Route path="/configuracoes/automacoes" element={<Automacoes />} />
         <Route path="/configuracoes/credenciais" element={<Credenciais />} />
         <Route path="/configuracoes/backup" element={<Backup />} />

@@ -10,15 +10,17 @@ import LeadDrawer from "@/components/crm/LeadDrawer";
 import AddLeadDialog from "@/components/crm/AddLeadDialog";
 import FecharImplantacaoDialog from "@/components/crm/FecharImplantacaoDialog";
 import { ESTAGIOS, ESTAGIO_IMPLANTACAO } from "@/components/crm/estagios";
-import RadarCotai from "@/components/crm/RadarCotai";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useNegocio, negocioPadrao, type NegocioFiltro } from "@/contexts/NegocioContext";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Lead = Tables<"leads">;
 
 const COLUNAS = ESTAGIOS;
 
-export default function CRM() {
+// Segue o seletor de negócio do topo; a prop `negocio` fixa o filtro (ex.: aba da página /cotai).
+export default function CRM({ negocio: negocioFixo, embutido = false }: { negocio?: NegocioFiltro; embutido?: boolean }) {
+  const { negocio: negocioGlobal } = useNegocio();
+  const negocio = negocioFixo ?? negocioGlobal;
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeLead, setActiveLead] = useState<Lead | null>(null);
@@ -31,23 +33,25 @@ export default function CRM() {
   );
 
   const fetchLeads = useCallback(async () => {
-    const { data } = await supabase.from("leads").select("*").order("criado_em", { ascending: false });
+    let query = supabase.from("leads").select("*").order("criado_em", { ascending: false });
+    if (negocio !== "todos") query = query.eq("negocio", negocio);
+    const { data } = await query;
     setLeads(data || []);
     setLoading(false);
-  }, []);
+  }, [negocio]);
 
   useEffect(() => {
     fetchLeads();
 
     const channel = supabase
-      .channel("leads-realtime")
+      .channel(`leads-realtime-${negocio}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, () => {
         fetchLeads();
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [fetchLeads]);
+  }, [fetchLeads, negocio]);
 
   function getLeadsByStatus(status: string) {
     return leads.filter(l => (l.status || "novo") === status);
@@ -132,6 +136,12 @@ export default function CRM() {
   }
 
   function handleLeadUpdate(updatedLead: Lead) {
+    // Trocou de negócio no drawer: sai deste pipeline
+    if (negocio !== "todos" && updatedLead.negocio !== negocio) {
+      setLeads(prev => prev.filter(l => l.id !== updatedLead.id));
+      setDrawerOpen(false);
+      return;
+    }
     setLeads(prev => prev.map(l => l.id === updatedLead.id ? updatedLead : l));
     setDrawerLead(prev => prev && prev.id === updatedLead.id ? updatedLead : prev);
   }
@@ -147,17 +157,12 @@ export default function CRM() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">CRM — Pipeline de Leads</h1>
-        <AddLeadDialog />
+        {embutido
+          ? <p className="text-sm text-muted-foreground">{leads.length} lead{leads.length !== 1 ? "s" : ""} no funil</p>
+          : <h1 className="text-2xl font-bold">CRM — Pipeline de Leads</h1>}
+        <AddLeadDialog negocio={negocioPadrao(negocio)} />
       </div>
 
-      <Tabs defaultValue="pipeline">
-        <TabsList>
-          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
-          <TabsTrigger value="cotai">Clientes COT-AI</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="pipeline">
       <div className="overflow-x-auto pb-4">
         <DndContext
           sensors={sensors}
@@ -174,6 +179,7 @@ export default function CRM() {
                 title={col.title}
                 leads={getLeadsByStatus(col.id)}
                 onLeadClick={handleLeadClick}
+                mostrarNegocio={negocio === "todos"}
               />
             ))}
           </div>
@@ -187,17 +193,6 @@ export default function CRM() {
           </DragOverlay>
         </DndContext>
       </div>
-        </TabsContent>
-
-        <TabsContent value="cotai">
-          <RadarCotai
-            onAbrirLead={(leadId) => {
-              const lead = leads.find((l) => l.id === leadId);
-              if (lead) handleLeadClick(lead);
-            }}
-          />
-        </TabsContent>
-      </Tabs>
 
       <FecharImplantacaoDialog
         lead={implantacaoLead}

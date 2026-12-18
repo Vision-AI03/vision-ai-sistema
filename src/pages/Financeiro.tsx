@@ -18,6 +18,7 @@ import {
   Building2, User, CalendarIcon, Filter, Wallet, PieChart, Pencil, Trash2, Target, Loader2, FileText,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useNegocio, negocioPadrao, passaContrato, passaNegocio } from "@/contexts/NegocioContext";
 import { format, startOfMonth, endOfMonth, subMonths, differenceInMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
@@ -69,6 +70,7 @@ interface TransacaoPessoal {
 }
 
 export default function Financeiro() {
+  const { negocio } = useNegocio();
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [parcelas, setParcelas] = useState<Parcela[]>([]);
   const [recorrencias, setRecorrencias] = useState<Recorrencia[]>([]);
@@ -168,12 +170,19 @@ export default function Financeiro() {
       recorrenciasData = rFixed.data || [];
     }
 
-    setContratos(cRes.data || []);
-    setParcelas(pRes.data || []);
+    // Filtra pelo seletor de negócio do topo (Vision AI, COT-AI ou todos); custo pessoal não tem negócio
+    const contratosCotai = new Set((cRes.data || []).filter(c => c.tipo_servico === "cot_ai").map(c => c.id));
+    const contratosVision = (cRes.data || []).filter(c => passaContrato(c.id, contratosCotai, negocio));
+    const parcelasVision = (pRes.data || []).filter((p: any) => passaContrato(p.contrato_id, contratosCotai, negocio));
+    recorrenciasData = recorrenciasData.filter((r: any) => passaContrato(r.contrato_id, contratosCotai, negocio));
+    const custosVision = (custRes.data || []).filter(c => c.escopo === "pessoal" || passaNegocio(c.negocio, negocio));
+
+    setContratos(contratosVision);
+    setParcelas(parcelasVision);
     setRecorrencias(recorrenciasData);
-    setCustos(custRes.data || []);
+    setCustos(custosVision);
     setTransacoes((tRes.data as TransacaoPessoal[]) || []);
-    await buildChartData(pRes.data || [], recorrenciasData, custRes.data || [], cRes.data || []);
+    await buildChartData(parcelasVision, recorrenciasData, custosVision, contratosVision);
     setLoading(false);
   }
 
@@ -236,7 +245,7 @@ export default function Financeiro() {
     setSaving(true);
     const { error } = await supabase.from("custos").insert({
       nome: custoNome.trim(), categoria: custoCategoria, valor_mensal: parseBRL(custoValor),
-      data_renovacao: custoRenovacao || null, ativo: true, escopo: custoEscopo,
+      data_renovacao: custoRenovacao || null, ativo: true, escopo: custoEscopo, negocio: negocioPadrao(negocio),
     } as any);
     if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); }
     else { toast({ title: "Custo cadastrado!" }); setNovoCustoOpen(false); setCustoNome(""); setCustoValor(""); setCustoRenovacao(""); setCustoCategoria("outro"); fetchAll(); }
@@ -486,7 +495,7 @@ export default function Financeiro() {
 
       <Tabs defaultValue="empresa" className="space-y-6">
         <TabsList className="bg-secondary/50">
-          <TabsTrigger value="empresa" className="gap-1.5"><Building2 className="h-4 w-4" />Vision AI</TabsTrigger>
+          <TabsTrigger value="empresa" className="gap-1.5"><Building2 className="h-4 w-4" />{negocio === "cotai" ? "COT-AI" : negocio === "todos" ? "Empresas (todos)" : "Vision AI"}</TabsTrigger>
           <TabsTrigger value="pessoal" className="gap-1.5"><User className="h-4 w-4" />Pessoal</TabsTrigger>
         </TabsList>
 

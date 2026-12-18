@@ -23,6 +23,7 @@ import {
 import { format, addDays, differenceInCalendarDays, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
+import { useNegocio } from "@/contexts/NegocioContext";
 import { useToast } from "@/hooks/use-toast";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -121,7 +122,9 @@ export default function Conteudo() {
   const [tokens, setTokens] = useState<{ conta: Conta; expira_em: string | null; erro: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [aba, setAba] = useState("aprovar");
-  const [conta, setConta] = useState<"todas" | Conta>("todas");
+  // Começa na conta do negócio escolhido no topo (a fila usa 'cot_ai' com underline)
+  const { negocio } = useNegocio();
+  const [conta, setConta] = useState<"todas" | Conta>(negocio === "cotai" ? "cot_ai" : negocio === "vision_ai" ? "vision_ai" : "todas");
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [expandido, setExpandido] = useState<Record<string, boolean>>({});
 

@@ -10,9 +10,10 @@ interface KanbanColumnProps {
   title: string;
   leads: Lead[];
   onLeadClick: (lead: Lead) => void;
+  mostrarNegocio?: boolean;
 }
 
-export default function KanbanColumn({ id, title, leads, onLeadClick }: KanbanColumnProps) {
+export default function KanbanColumn({ id, title, leads, onLeadClick, mostrarNegocio }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id });
 
   return (
@@ -33,7 +34,7 @@ export default function KanbanColumn({ id, title, leads, onLeadClick }: KanbanCo
       <div className="flex-1 p-2 space-y-2 overflow-y-auto max-h-[calc(100vh-220px)]">
         <SortableContext items={leads.map(l => l.id)} strategy={verticalListSortingStrategy}>
           {leads.map((lead) => (
-            <LeadCard key={lead.id} lead={lead} onClick={onLeadClick} />
+            <LeadCard key={lead.id} lead={lead} onClick={onLeadClick} mostrarNegocio={mostrarNegocio} />
           ))}
         </SortableContext>
       </div>

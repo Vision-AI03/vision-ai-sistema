@@ -5,9 +5,19 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { NotificationBell } from "@/components/NotificationBell";
 import { CommandPalette } from "@/components/CommandPalette";
+import { NegocioProvider, useNegocio } from "@/contexts/NegocioContext";
 
 export function AppLayout() {
+  return (
+    <NegocioProvider>
+      <AppLayoutInterno />
+    </NegocioProvider>
+  );
+}
+
+function AppLayoutInterno() {
   const [cmdOpen, setCmdOpen] = useState(false);
+  const { negocio } = useNegocio();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -38,7 +48,8 @@ export function AppLayout() {
             </button>
             <NotificationBell />
           </header>
-          <div className="flex-1 p-6 overflow-auto">
+          {/* key: trocar de negócio remonta a página, que recarrega já filtrada */}
+          <div key={negocio} className="flex-1 p-6 overflow-auto">
             <Outlet />
           </div>
         </main>

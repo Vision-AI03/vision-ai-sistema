@@ -675,6 +675,7 @@ export type Database = {
           data_renovacao: string | null
           escopo: string | null
           id: string
+          negocio: string
           nome: string
           valor_mensal: number
         }
@@ -685,6 +686,7 @@ export type Database = {
           data_renovacao?: string | null
           escopo?: string | null
           id?: string
+          negocio?: string
           nome: string
           valor_mensal: number
         }
@@ -695,6 +697,7 @@ export type Database = {
           data_renovacao?: string | null
           escopo?: string | null
           id?: string
+          negocio?: string
           nome?: string
           valor_mensal?: number
         }
@@ -973,6 +976,7 @@ export type Database = {
           mensagem_original: string | null
           motivo_score: string | null
           nivel_maturidade_digital: string | null
+          negocio: string
           nome: string
           oportunidades: string | null
           origem: string | null
@@ -1024,6 +1028,7 @@ export type Database = {
           mensagem_original?: string | null
           motivo_score?: string | null
           nivel_maturidade_digital?: string | null
+          negocio?: string
           nome: string
           oportunidades?: string | null
           origem?: string | null
@@ -1075,6 +1080,7 @@ export type Database = {
           mensagem_original?: string | null
           motivo_score?: string | null
           nivel_maturidade_digital?: string | null
+          negocio?: string
           nome?: string
           oportunidades?: string | null
           origem?: string | null

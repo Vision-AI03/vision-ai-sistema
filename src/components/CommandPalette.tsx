@@ -9,7 +9,7 @@ import {
 import {
   Sun, LayoutDashboard, Users, Target, MessageSquare, ScrollText, FileText,
   DollarSign, CheckSquare, CalendarDays, BrainCircuit, BarChart2, Zap, KeyRound,
-  Webhook, DatabaseBackup, Activity, Bell, User,
+  Webhook, DatabaseBackup, Activity, Bell, User, Truck,
 } from "lucide-react";
 
 const NAV: { label: string; to: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -21,6 +21,7 @@ const NAV: { label: string; to: string; icon: React.ComponentType<{ className?: 
   { label: "Propostas", to: "/propostas", icon: ScrollText },
   { label: "Contratos", to: "/contratos", icon: FileText },
   { label: "Financeiro", to: "/financeiro", icon: DollarSign },
+  { label: "COT-AI", to: "/cotai", icon: Truck },
   { label: "Tarefas", to: "/tarefas", icon: CheckSquare },
   { label: "Reuniões", to: "/reunioes", icon: CalendarDays },
   { label: "Métricas", to: "/metricas", icon: BrainCircuit },

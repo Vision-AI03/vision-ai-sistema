@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Plus, FileText, Upload, Sparkles, Loader2, FolderOpen, Wand2, Files } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useNegocio } from "@/contexts/NegocioContext";
 import { format, addMonths } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -68,14 +69,20 @@ export default function Contratos() {
   const [saving, setSaving] = useState(false);
   const [extracting, setExtracting] = useState(false);
 
+  const { negocio } = useNegocio();
+
   useEffect(() => {
     fetchAll();
   }, []);
 
   async function fetchAll() {
     setLoading(true);
+    // Seletor de negócio do topo: contrato da COT-AI = tipo_servico 'cot_ai'
+    let contratosQ = supabase.from("contratos").select("*").order("criado_em", { ascending: false });
+    if (negocio === "cotai") contratosQ = contratosQ.eq("tipo_servico", "cot_ai");
+    if (negocio === "vision_ai") contratosQ = contratosQ.or("tipo_servico.is.null,tipo_servico.neq.cot_ai");
     const [cRes, mRes, pRes] = await Promise.all([
-      supabase.from("contratos").select("*").order("criado_em", { ascending: false }),
+      contratosQ,
       supabase.from("contratos_modelos").select("*").order("created_at", { ascending: false }),
       supabase
         .from("contratos_preenchidos")

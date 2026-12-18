@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
+import { useNegocio, buscarContratosCotai, passaContrato, passaNegocio } from "@/contexts/NegocioContext";
+import { ProdutoCotaiCard } from "@/components/cotai/DashboardCotai";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
@@ -85,6 +87,7 @@ function formatCurrency(value: number) {
 }
 
 export default function Dashboard() {
+  const { negocio } = useNegocio();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [kpis, setKpis] = useState<KpiData>({
@@ -169,16 +172,21 @@ export default function Dashboard() {
     const mesAtualInicio = startOfMonth(now).toISOString();
     const mesAtualFim = endOfMonth(now).toISOString();
 
+    // Seletor de negócio do topo: leads/custos pela coluna negocio, dinheiro pelo contrato
+    const cotai = await buscarContratosCotai();
+    const doContrato = (rows: any[] | null) => (rows || []).filter((r) => passaContrato(r.contrato_id ?? r.id, cotai, negocio));
+    const leadsQ = <T,>(q: T): T => (negocio === "todos" ? q : (q as any).eq("negocio", negocio));
+
     const [
       leadsRes, leadsRecentesRes, parcelasRes, recorrenciasRes, custosRes, allLeadsRes, tarefasRes,
       contratosRes, membrosListaRes, comunicEmailRes,
     ] = await Promise.all([
-      supabase.from("leads").select("*").gte("criado_em", mesAtualInicio).lte("criado_em", mesAtualFim),
-      supabase.from("leads").select("id, nome, empresa, score, status, criado_em").order("criado_em", { ascending: false }).limit(5),
+      leadsQ(supabase.from("leads").select("*").gte("criado_em", mesAtualInicio).lte("criado_em", mesAtualFim)),
+      leadsQ(supabase.from("leads").select("id, nome, empresa, score, status, criado_em").order("criado_em", { ascending: false }).limit(5)),
       supabase.from("parcelas").select("id, valor, data_vencimento, status, contrato_id, contratos(cliente_nome)").gte("data_vencimento", today).lte("data_vencimento", format(addDays(now, 7), "yyyy-MM-dd")).eq("status", "pendente").order("data_vencimento", { ascending: true }).limit(10),
-      supabase.from("recorrencias").select("valor_mensal").eq("ativo", true),
-      supabase.from("custos").select("valor_mensal").eq("ativo", true),
-      supabase.from("leads").select("criado_em").gte("criado_em", subDays(now, 30).toISOString()),
+      supabase.from("recorrencias").select("valor_mensal, contrato_id").eq("ativo", true),
+      supabase.from("custos").select("valor_mensal, negocio").eq("ativo", true),
+      leadsQ(supabase.from("leads").select("criado_em").gte("criado_em", subDays(now, 30).toISOString())),
       supabase.from("tarefas").select("id, titulo, prioridade, data_vencimento, status, concluida").eq("concluida", false).lte("data_vencimento", today).order("prioridade", { ascending: true }).order("data_vencimento", { ascending: true }).limit(5),
       supabase.from("contratos").select("id, cliente_nome, status, valor_total, criado_em").in("status", ["pendente_assinatura", "rascunho", "enviado"]).order("criado_em", { ascending: false }).limit(5),
       supabase.from("lista_membros").select("status_envio, enviado_em").gte("criado_em", mesAtualInicio),
@@ -199,15 +207,15 @@ export default function Dashboard() {
     const taxaWhatsapp = whatsEnviados > 0 ? Math.round((whatsRespondidos / whatsEnviados) * 100) : 0;
 
     const { data: parcelasPagas } = await supabase
-      .from("parcelas").select("valor").eq("status", "pago")
+      .from("parcelas").select("valor, contrato_id").eq("status", "pago")
       .gte("data_pagamento", format(startOfMonth(now), "yyyy-MM-dd"))
       .lte("data_pagamento", format(endOfMonth(now), "yyyy-MM-dd"));
 
-    const receitaDev = (parcelasPagas || []).reduce((sum, p) => sum + Number(p.valor), 0);
-    const receitaRecorrente = (recorrenciasRes.data || []).reduce((sum, r) => sum + Number(r.valor_mensal), 0);
+    const receitaDev = doContrato(parcelasPagas).reduce((sum, p) => sum + Number(p.valor), 0);
+    const receitaRecorrente = doContrato(recorrenciasRes.data).reduce((sum, r) => sum + Number(r.valor_mensal), 0);
     setMrrAtual(receitaRecorrente);
     const faturamento = receitaDev + receitaRecorrente;
-    const totalCustos = (custosRes.data || []).reduce((sum, c) => sum + Number(c.valor_mensal), 0);
+    const totalCustos = (custosRes.data || []).filter((c) => passaNegocio(c.negocio, negocio)).reduce((sum, c) => sum + Number(c.valor_mensal), 0);
     const margem = faturamento - totalCustos;
 
     setKpis({
@@ -218,7 +226,7 @@ export default function Dashboard() {
     setLeadsRecentes(leadsRecentesRes.data || []);
 
     // Payments
-    const pagamentos: PagamentoProximo[] = (parcelasRes.data || []).map((p: any) => ({
+    const pagamentos: PagamentoProximo[] = doContrato(parcelasRes.data).map((p: any) => ({
       id: p.id, cliente_nome: p.contratos?.cliente_nome || "—", valor: Number(p.valor), data_vencimento: p.data_vencimento, status: p.status,
     }));
     setPagamentosProximos(pagamentos);
@@ -235,7 +243,7 @@ export default function Dashboard() {
     setTarefasHoje(tarefasData);
 
     // Contratos pendentes
-    setContratosPendentes((contratosRes.data as ContratoPendente[]) || []);
+    setContratosPendentes(doContrato(contratosRes.data) as ContratoPendente[]);
 
     // Email stats — lista_membros é o fluxo ativo (listas por nicho).
     // Status é progressivo: quem abriu já foi enviado, quem respondeu já abriu.
@@ -264,8 +272,8 @@ export default function Dashboard() {
       const monthDate = subMonths(now, i);
       const mStart = format(startOfMonth(monthDate), "yyyy-MM-dd");
       const mEnd = format(endOfMonth(monthDate), "yyyy-MM-dd");
-      const { data: mParcelas } = await supabase.from("parcelas").select("valor").eq("status", "pago").gte("data_pagamento", mStart).lte("data_pagamento", mEnd);
-      const dev = (mParcelas || []).reduce((s, p) => s + Number(p.valor), 0);
+      const { data: mParcelas } = await supabase.from("parcelas").select("valor, contrato_id").eq("status", "pago").gte("data_pagamento", mStart).lte("data_pagamento", mEnd);
+      const dev = doContrato(mParcelas).reduce((s, p) => s + Number(p.valor), 0);
       monthlyData.push({ mes: format(monthDate, "MMM", { locale: ptBR }), desenvolvimento: dev, recorrente: receitaRecorrente });
     }
     setMonthlyRevenueData(monthlyData);
@@ -304,7 +312,12 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <h1 className="text-2xl font-bold">
+          Dashboard
+          {negocio !== "vision_ai" && (
+            <span className="ml-2 text-sm font-medium text-muted-foreground">{negocio === "cotai" ? "COT-AI" : "Vision AI + COT-AI"}</span>
+          )}
+        </h1>
       </div>
 
       {/* Quick Actions */}
@@ -322,6 +335,8 @@ export default function Dashboard() {
           <Upload className="h-3.5 w-3.5" />Importar Emails
         </Button>
       </div>
+
+      {negocio !== "vision_ai" && <ProdutoCotaiCard />}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">

@@ -19,7 +19,7 @@ const INITIAL = {
   mensagem_original: "",
 };
 
-export default function AddLeadDialog() {
+export default function AddLeadDialog({ negocio = "vision_ai", rotulo = "Novo Lead" }: { negocio?: "vision_ai" | "cotai"; rotulo?: string }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(INITIAL);
   const [saving, setSaving] = useState(false);
@@ -40,6 +40,7 @@ export default function AddLeadDialog() {
     const payload: Record<string, string> = {
       nome: form.nome.trim(),
       email: form.email.trim(),
+      negocio,
     };
     if (form.telefone.trim()) payload.telefone = form.telefone.trim();
     if (form.empresa.trim()) payload.empresa = form.empresa.trim();
@@ -64,12 +65,12 @@ export default function AddLeadDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm" className="gap-1.5">
-          <Plus className="h-4 w-4" /> Novo Lead
+          <Plus className="h-4 w-4" /> {rotulo}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Cadastrar Novo Lead</DialogTitle>
+          <DialogTitle>{negocio === "cotai" ? "Cadastrar contato COT-AI" : "Cadastrar Novo Lead"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">

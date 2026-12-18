@@ -12,6 +12,7 @@ type Lead = Tables<"leads">;
 interface LeadCardProps {
   lead: Lead;
   onClick: (lead: Lead) => void;
+  mostrarNegocio?: boolean;
 }
 
 function getScoreBadge(score: number | null) {
@@ -30,7 +31,7 @@ function getPrioridadeBadge(prioridade: string | null) {
   }
 }
 
-export default function LeadCard({ lead, onClick }: LeadCardProps) {
+export default function LeadCard({ lead, onClick, mostrarNegocio }: LeadCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: lead.id,
     data: { lead },
@@ -54,6 +55,9 @@ export default function LeadCard({ lead, onClick }: LeadCardProps) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <p className="text-sm font-semibold truncate flex-1">{lead.nome}</p>
+          {mostrarNegocio && lead.negocio === "cotai" && (
+            <span className="text-[9px] font-bold rounded bg-[#d9a406]/20 text-[#d9a406] px-1 py-0.5 shrink-0">COT-AI</span>
+          )}
           {lead.origem === "website" && (
             <Tooltip><TooltipTrigger><Globe className="h-3 w-3 text-primary shrink-0" /></TooltipTrigger><TooltipContent>Via site</TooltipContent></Tooltip>
           )}
